@@ -1,24 +1,72 @@
+# Parent application integration must consume TOMATO_ADMIN_KEY, provide
+# gateway admin middleware must consume TOMATO_ADMIN_KEY. app.agent_app:app
+# must remain agent-only; its readiness check is /health/ready. SQLite stays
+# gateway-only. If these parent changes are incomplete, production boot is blocked.
 services:
   gateway:
     build:
       context: .
       dockerfile: Dockerfile.gateway
-    ports: ["8000:8000"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TOMATO_PORT:-8000}:8000"
     environment:
+      TOMATO_ENV: ${TOMATO_ENV:-production}
+      TOMATO_ENABLE_EVAL_HOOKS: ${TOMATO_ENABLE_EVAL_HOOKS:-false}
+      TOMATO_ADMIN_KEY: ${TOMATO_ADMIN_KEY:?Set TOMATO_ADMIN_KEY in .env}
+      DB_PATH: /app/data/tomato.db
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      TOMATO_ENABLE_EVAL_HOOKS: "true"
+      TOMATO_CACHE_TTL: ${TOMATO_CACHE_TTL:-300}
+      TOMATO_CACHE_THRESHOLD: ${TOMATO_CACHE_THRESHOLD:-0.88}
+      TOMATO_MAX_BODY_BYTES: ${TOMATO_MAX_BODY_BYTES:-1048576}
+      TOMATO_SQLITE_SYNCHRONOUS: ${TOMATO_SQLITE_SYNCHRONOUS:-NORMAL}
+      TOMATO_OPENAI_INPUT_INR_PER_MILLION: ${TOMATO_OPENAI_INPUT_INR_PER_MILLION:-13}
+      TOMATO_OPENAI_OUTPUT_INR_PER_MILLION: ${TOMATO_OPENAI_OUTPUT_INR_PER_MILLION:-52}
+      TOMATO_ANTHROPIC_INPUT_INR_PER_MILLION: ${TOMATO_ANTHROPIC_INPUT_INR_PER_MILLION:-70}
+      TOMATO_ANTHROPIC_OUTPUT_INR_PER_MILLION: ${TOMATO_ANTHROPIC_OUTPUT_INR_PER_MILLION:-350}
+      TOMATO_EMBEDDING_BASE_URL: ${TOMATO_EMBEDDING_BASE_URL:-}
+      TOMATO_EMBEDDING_MODEL: ${TOMATO_EMBEDDING_MODEL:-}
+      TOMATO_EMBEDDING_API_KEY: ${TOMATO_EMBEDDING_API_KEY:-}
+      TOMATO_SHADOW_PROVIDER: ${TOMATO_SHADOW_PROVIDER:-}
+      TOMATO_SHADOW_SAMPLE_RATE: ${TOMATO_SHADOW_SAMPLE_RATE:-1}
     volumes:
       - tomato-data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
   refund-agent:
     build:
       context: .
       dockerfile: Dockerfile.agent
-    ports: ["8001:8001"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TOMATO_AGENT_PORT:-8001}:8001"
     environment:
-      TOMATO_ENABLE_EVAL_HOOKS: "true"
-    depends_on: [gateway]
-    volumes:
-      - tomato-data:/app/data
+      TOMATO_ENV: ${TOMATO_ENV:-production}
+      TOMATO_ENABLE_EVAL_HOOKS: ${TOMATO_ENABLE_EVAL_HOOKS:-false}
+      TOMATO_GATEWAY_URL: http://gateway:8000
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
 volumes:
   tomato-data:

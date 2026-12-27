@@ -1,37 +1,1137 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Tomato AI Control Plane</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#101411">
+  <title>Tomato · Control plane</title>
   <style>
-    body { margin:0; font-family:Inter,system-ui,sans-serif; background:#090b10; color:#edf1f7; }
-    header { padding:20px 32px; border-bottom:1px solid #252a35; display:flex; align-items:center; }
-    h1 { margin:0; color:#ff5b5b; font-size:20px; }
-    main { max-width:1100px; margin:auto; padding:32px; }
-    .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
-    .card { background:#151922; border:1px solid #252a35; border-radius:10px; padding:18px; }
-    .metric { font-size:30px; font-weight:700; }
-    table { width:100%; border-collapse:collapse; margin-top:24px; }
-    th,td { text-align:left; padding:10px; border-bottom:1px solid #252a35; }
+    :root {
+      color-scheme: dark;
+      --page: #101411;
+      --surface: #171d19;
+      --surface-raised: #1d2520;
+      --surface-soft: #202a23;
+      --line: #303b33;
+      --text: #edf3ee;
+      --muted: #a0ada3;
+      --faint: #758279;
+      --accent: #f06449;
+      --accent-hover: #ff8065;
+      --lime: #b8df8a;
+      --danger: #ff8c86;
+      --focus: #f6c768;
+      --radius: 14px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--page);
+      color: var(--text);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--page); }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--lime); }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      padding: 17px clamp(18px, 4vw, 54px); border-bottom: 1px solid var(--line);
+      background: #141a16;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px;
+      border-radius: 12px; background: var(--accent); color: #17120f; font-weight: 900;
+      font-size: 17px; letter-spacing: -.08em;
+    }
+    .brand-name { margin: 0; font-size: 16px; line-height: 1.25; letter-spacing: -.02em; }
+    .brand-subtitle { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .topbar-note { color: var(--muted); font-size: 12px; text-align: right; }
+    main { width: min(1440px, 100%); margin: 0 auto; padding: 26px clamp(16px, 3.3vw, 48px) 64px; }
+    .intro { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+    .eyebrow { margin: 0 0 8px; color: var(--lime); font-size: 11px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(25px, 3vw, 36px); line-height: 1.08; letter-spacing: -.045em; }
+    .intro-copy { max-width: 620px; margin: 9px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+    .section { margin-top: 22px; padding: clamp(17px, 2vw, 24px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    .section-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; margin-bottom: 17px; }
+    .section-head h2 { margin: 0; font-size: 17px; letter-spacing: -.025em; }
+    .section-head p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .credential-layout { display: grid; grid-template-columns: minmax(220px, 1fr) auto auto; gap: 12px; align-items: end; }
+    .field { display: grid; gap: 7px; min-width: 0; }
+    label, .field-label { color: #d4ded6; font-size: 12px; font-weight: 650; }
+    .hint { color: var(--muted); font-size: 11px; line-height: 1.5; }
+    input, textarea, select {
+      width: 100%; border: 1px solid #3a473d; border-radius: 9px; background: #111713;
+      color: var(--text); padding: 10px 11px; min-height: 42px;
+    }
+    input::placeholder, textarea::placeholder { color: #7f8c83; opacity: 1; }
+    textarea { min-height: 98px; resize: vertical; line-height: 1.5; }
+    textarea.code-input, input.code-input { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+    .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+    .button {
+      min-height: 40px; padding: 9px 14px; border: 1px solid #465248; border-radius: 9px;
+      background: var(--surface-soft); color: var(--text); font-size: 12px; font-weight: 720;
+      transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
+    }
+    .button:hover { background: #2a362d; border-color: #69776c; }
+    .button:active { transform: translateY(1px); }
+    .button.primary { border-color: var(--accent); background: var(--accent); color: #1d1512; }
+    .button.primary:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
+    .button.danger { border-color: #75433f; color: #ffc0bb; }
+    .button.small { min-height: 34px; padding: 7px 10px; font-size: 11px; }
+    .button:disabled { cursor: wait; opacity: .6; }
+    .status-line { margin: 13px 0 0; min-height: 20px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .status-line[data-kind="success"] { color: var(--lime); }
+    .status-line[data-kind="error"] { color: var(--danger); }
+    .status-line[data-kind="loading"] { color: #d7c58d; }
+    .one-time-key {
+      display: none; margin-top: 14px; padding: 14px; border: 1px solid #806544;
+      border-radius: 10px; background: #282319;
+    }
+    .one-time-key.visible { display: block; }
+    .one-time-key strong { display: block; margin-bottom: 7px; color: #ffdb9b; font-size: 12px; }
+    .one-time-key code { display: block; overflow-wrap: anywhere; color: #fff0cf; font-size: 12px; user-select: all; }
+    .one-time-key p { margin: 7px 0 0; color: #c7b998; font-size: 11px; line-height: 1.5; }
+    .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 11px; }
+    .metric {
+      min-height: 105px; padding: 15px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--surface-raised);
+    }
+    .metric-label { color: var(--muted); font-size: 11px; }
+    .metric-value { margin-top: 11px; overflow-wrap: anywhere; font-size: clamp(19px, 2.2vw, 26px); font-weight: 760; letter-spacing: -.04em; }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 16px; margin-top: 17px; }
+    .subpanel { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 11px; background: #141a16; }
+    .subpanel h3 { margin: 0; font-size: 13px; }
+    .subpanel .hint { margin-top: 5px; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 13px; text-align: left; font-size: 12px; }
+    th { color: var(--muted); font-size: 10px; font-weight: 720; letter-spacing: .06em; text-transform: uppercase; }
+    th, td { padding: 10px 9px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+    td { color: #dae3dc; }
+    td:first-child { color: var(--text); font-weight: 620; }
+    .state { padding: 12px 0 2px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .state.error { color: var(--danger); }
+    .state.empty { color: var(--faint); }
+    .layout-two { display: grid; grid-template-columns: minmax(260px, .72fr) minmax(0, 1.5fr); gap: 18px; align-items: start; }
+    .form-stack { display: grid; gap: 13px; }
+    .form-card { padding: 15px; border: 1px solid var(--line); border-radius: 11px; background: #141a16; }
+    .form-card h3 { margin: 0 0 14px; font-size: 13px; }
+    .form-actions { padding-top: 2px; }
+    .team-list, .prompt-list { display: grid; gap: 10px; }
+    .team-card, .prompt-card {
+      min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-raised);
+    }
+    .team-top, .prompt-top { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+    .team-name, .prompt-name { overflow-wrap: anywhere; margin: 0; font-size: 14px; font-weight: 730; }
+    .team-id, .meta { overflow-wrap: anywhere; margin: 4px 0 0; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; }
+    .badge { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 8px; border: 1px solid #485448; border-radius: 99px; color: var(--lime); font-size: 10px; font-weight: 700; white-space: nowrap; }
+    .detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 14px 0; }
+    .detail { min-width: 0; padding: 9px; border-radius: 8px; background: #161d18; }
+    .detail span { display: block; color: var(--muted); font-size: 10px; }
+    .detail strong { display: block; margin-top: 5px; overflow-wrap: anywhere; font-size: 12px; font-weight: 650; }
+    .inline-form { display: grid; grid-template-columns: minmax(130px, 1fr) auto; align-items: end; gap: 9px; margin-top: 11px; }
+    .policy-form { grid-template-columns: minmax(120px, 1fr) auto; }
+    .prompt-template { display: block; max-height: 110px; margin: 11px 0; overflow: auto; padding: 10px; border-radius: 8px; background: #111713; color: #bac9be; font: 11px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .eval-result { display: block; max-height: 330px; margin-top: 12px; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #111713; color: #c9d6cc; font: 11px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .eval-result:empty { display: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    footer { margin-top: 23px; color: var(--faint); font-size: 11px; line-height: 1.6; text-align: center; }
+    @media (max-width: 1050px) {
+      .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .layout-two { grid-template-columns: minmax(240px, .8fr) minmax(0, 1.2fr); }
+    }
+    @media (max-width: 760px) {
+      .topbar-note { display: none; }
+      .intro { display: block; }
+      .credential-layout { grid-template-columns: 1fr 1fr; }
+      .credential-layout .field { grid-column: 1 / -1; }
+      .split, .layout-two { grid-template-columns: 1fr; }
+      .section-head { align-items: center; }
+      .detail-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 460px) {
+      main { padding-top: 19px; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .metric { min-height: 91px; padding: 12px; }
+      .credential-layout { grid-template-columns: 1fr; }
+      .credential-layout .field { grid-column: auto; }
+      .credential-layout .button { width: 100%; }
+      .section-head { align-items: start; }
+      .section-head > .button { flex: 0 0 auto; }
+      .inline-form { grid-template-columns: 1fr; }
+      .inline-form .button { width: 100%; }
+      .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .team-top, .prompt-top { display: block; }
+      .team-top .badge, .prompt-top .badge { margin-top: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
-  <header><h1>Tomato AI Platform</h1></header>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">T.</div>
+      <div>
+        <p class="brand-name">Tomato <strong>Control Plane</strong></p>
+        <div class="brand-subtitle">Gateway operations · policies · evaluations</div>
+      </div>
+    </div>
+    <div class="topbar-note">Internal operations console<br>Admin access required</div>
+  </header>
   <main>
-    <div class="grid" id="metrics"></div>
-    <table><thead><tr><th>Team</th><th>Requests</th><th>Spend (₹)</th><th>Avg latency</th></tr></thead>
-    <tbody id="teams"></tbody></table>
+    <div class="intro">
+      <div>
+        <p class="eyebrow">Operations overview</p>
+        <h1>Control plane</h1>
+        <p class="intro-copy">Monitor gateway health, manage team guardrails and keys, and ship prompt versions with a clear audit trail.</p>
+      </div>
+    </div>
+
+    <section class="section" aria-labelledby="access-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="access-heading">Admin access</h2>
+          <p>Your key is kept in this tab's session storage and sent only to this origin.</p>
+        </div>
+      </div>
+      <form id="access-form">
+        <div class="credential-layout">
+          <div class="field">
+            <label for="admin-key">Admin API key</label>
+            <input id="admin-key" name="admin_key" type="password" autocomplete="off" placeholder="Enter admin key" spellcheck="false" required>
+          </div>
+          <button class="button primary" type="submit">Connect &amp; save for tab</button>
+          <button class="button" id="clear-key" type="button">Clear key</button>
+        </div>
+      </form>
+      <p class="status-line" id="connection-status" role="status" aria-live="polite">Enter an admin API key to load control-plane data.</p>
+    </section>
+
+    <section class="section" aria-labelledby="dashboard-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="dashboard-heading">Gateway dashboard</h2>
+          <p>Request volume, latency, spend, cache performance and team usage.</p>
+        </div>
+        <button class="button" id="refresh-all" type="button" aria-label="Refresh dashboard, traces, teams, and prompts">Refresh all</button>
+      </div>
+      <div class="metrics" id="metrics" aria-label="Gateway key performance indicators" aria-live="polite"></div>
+      <div class="split">
+        <div class="subpanel">
+          <h3>Usage by team</h3>
+          <p class="hint">Aggregated trace usage by team ID.</p>
+          <div id="team-usage-state" class="state" role="status" aria-live="polite">Waiting for connection.</div>
+          <div class="table-wrap" id="team-usage-wrap" hidden>
+            <table>
+              <caption class="sr-only">Gateway usage grouped by team</caption>
+              <thead><tr><th scope="col">Team</th><th scope="col">Requests</th><th scope="col">Spend (₹)</th><th scope="col">Avg ms</th></tr></thead>
+              <tbody id="team-usage"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="subpanel">
+          <h3>Recent traces</h3>
+          <p class="hint">Newest gateway requests. Use the refresh button to load the latest records.</p>
+          <div id="traces-state" class="state" role="status" aria-live="polite">Waiting for connection.</div>
+          <div class="table-wrap" id="traces-wrap" hidden>
+            <table>
+              <caption class="sr-only">Recent Tomato gateway traces</caption>
+              <thead><tr><th scope="col">Team</th><th scope="col">Model</th><th scope="col">Provider</th><th scope="col">Status</th><th scope="col">Latency</th><th scope="col">Gateway ms</th><th scope="col">Spend (₹)</th><th scope="col">Time</th></tr></thead>
+              <tbody id="traces"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="subpanel">
+        <h3>Shadow model comparisons</h3>
+        <p class="hint">Candidate calls run asynchronously and store only redacted-output comparison hashes and aggregate metrics.</p>
+        <div id="shadow-state" class="state" role="status" aria-live="polite">Waiting for connection.</div>
+        <div class="table-wrap" id="shadow-wrap" hidden>
+          <table>
+            <caption class="sr-only">Shadow model comparison report</caption>
+            <thead><tr><th scope="col">Primary</th><th scope="col">Candidate</th><th scope="col">Status</th><th scope="col">Runs</th><th scope="col">Similarity</th><th scope="col">Avg ms</th><th scope="col">Spend (₹)</th></tr></thead>
+            <tbody id="shadow-report"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="status-line" id="dashboard-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="section" aria-labelledby="teams-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="teams-heading">Teams &amp; access keys</h2>
+          <p>Create teams, update routing policy, rotate keys, or revoke a key by its key ID.</p>
+        </div>
+        <button class="button small" id="refresh-teams" type="button">Refresh teams</button>
+      </div>
+      <div class="layout-two">
+        <form id="team-create-form" class="form-card form-stack">
+          <h3>Create team</h3>
+          <div class="field">
+            <label for="team-name">Team name</label>
+            <input id="team-name" name="name" maxlength="100" required autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="team-rpm">Requests per minute</label>
+            <input id="team-rpm" name="rpm" type="number" min="1" step="1" value="60" required>
+          </div>
+          <div class="field">
+            <label for="team-budget">Spend budget (₹)</label>
+            <input id="team-budget" name="budget_inr" type="number" min="0" step="0.01" value="1000" required>
+          </div>
+          <div class="field">
+            <label for="team-token-budget">Token budget</label>
+            <input id="team-token-budget" name="token_budget" type="number" min="0" step="1" value="100000" required>
+          </div>
+          <div class="field">
+            <label for="team-blocked">Blocked topics</label>
+            <textarea id="team-blocked" name="blocked_topics" placeholder="One topic per line, e.g.&#10;casino&#10;medical diagnosis"></textarea>
+            <span class="hint">Enter a comma- or line-separated list.</span>
+          </div>
+          <div class="form-actions"><button class="button primary" type="submit">Create team</button></div>
+          <p id="team-create-status" class="status-line" role="status" aria-live="polite"></p>
+        </form>
+        <div>
+          <div id="teams-state" class="state" role="status" aria-live="polite">Waiting for connection.</div>
+          <div id="team-list" class="team-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="refund-demo-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="refund-demo-heading">Refund assistant demo</h2>
+          <p>Try the reference agent with a sample order. The agent uses the gateway and never issues a refund.</p>
+        </div>
+      </div>
+      <form id="refund-demo-form" class="inline-form">
+        <div class="field">
+          <label for="refund-order-id">Sample order ID</label>
+          <input id="refund-order-id" name="order_id" value="TMO-1001" maxlength="64" required>
+        </div>
+        <div class="field">
+          <label for="refund-api-key">Team gateway API key</label>
+          <input id="refund-api-key" name="api_key" type="password" autocomplete="off" spellcheck="false" required>
+        </div>
+        <button class="button primary" type="submit">Run refund assistant</button>
+      </form>
+      <p class="hint">The key is sent only to this same-origin agent endpoint and is not saved in browser storage.</p>
+      <p id="refund-demo-status" class="status-line" role="status" aria-live="polite"></p>
+      <pre id="refund-demo-result" class="eval-result" aria-label="Refund assistant result"></pre>
+    </section>
+
+    <section class="section" aria-labelledby="prompts-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="prompts-heading">Prompt registry</h2>
+          <p>Create immutable prompt versions, inspect existing versions, and promote a version.</p>
+        </div>
+        <button class="button small" id="refresh-prompts" type="button">Refresh prompts</button>
+      </div>
+      <div class="layout-two">
+        <form id="prompt-create-form" class="form-card form-stack">
+          <h3>Create prompt version</h3>
+          <div class="field">
+            <label for="prompt-name">Prompt name</label>
+            <input id="prompt-name" name="name" maxlength="120" required autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="prompt-template">Template</label>
+            <textarea class="code-input" id="prompt-template" name="template" required placeholder="Write the prompt template…"></textarea>
+          </div>
+          <div class="field">
+            <label for="prompt-variables">Variables (JSON object, optional)</label>
+            <textarea class="code-input" id="prompt-variables" name="variables" placeholder="{}">{}</textarea>
+          </div>
+          <div class="form-actions"><button class="button primary" type="submit">Create version</button></div>
+          <p id="prompt-create-status" class="status-line" role="status" aria-live="polite"></p>
+        </form>
+        <div>
+          <div id="prompts-state" class="state" role="status" aria-live="polite">Waiting for connection.</div>
+          <div id="prompt-list" class="prompt-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="evals-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="evals-heading">Evaluation runs</h2>
+          <p>Start a run with JSON inputs, then check its status and results.</p>
+        </div>
+      </div>
+      <div class="layout-two">
+        <form id="eval-create-form" class="form-card form-stack">
+          <h3>Start evaluation</h3>
+          <div class="field">
+            <label for="eval-name">Run name</label>
+            <input id="eval-name" name="name" value="prompt-eval" maxlength="120" required>
+          </div>
+          <div class="field">
+            <label for="eval-dataset">Dataset (JSON array)</label>
+            <textarea class="code-input" id="eval-dataset" name="dataset" required>[{"input":"What is the refund status?","expected":"refund"}]</textarea>
+            <span class="hint">Each item should include an input; expected output is optional.</span>
+          </div>
+          <div class="field">
+            <label for="eval-versions">Prompt versions (JSON array of integers)</label>
+            <input class="code-input" id="eval-versions" name="prompt_versions" value="[1,2]" required>
+          </div>
+          <div class="field">
+            <label for="eval-models">Models (JSON array)</label>
+            <input class="code-input" id="eval-models" name="models" value='["mock"]' required>
+            <span class="hint">The current runner accepts provider names such as mock, openai, or anthropic.</span>
+          </div>
+          <div class="form-actions"><button class="button primary" type="submit">Start run</button></div>
+          <p id="eval-create-status" class="status-line" role="status" aria-live="polite"></p>
+        </form>
+        <div class="form-card">
+          <h3>Run status</h3>
+          <form id="eval-status-form" class="inline-form">
+            <div class="field">
+              <label for="eval-run-id">Run ID</label>
+              <input id="eval-run-id" inputmode="numeric" autocomplete="off" placeholder="Enter run ID" required>
+            </div>
+            <button class="button" type="submit">Check status</button>
+          </form>
+          <p id="eval-status" class="status-line" role="status" aria-live="polite">No evaluation selected.</p>
+          <pre id="eval-result" class="eval-result" aria-label="Evaluation result"></pre>
+        </div>
+      </div>
+    </section>
+    <footer>Tomato Control Plane · Admin requests are sent to this page's origin. Keep one-time team keys secure.</footer>
   </main>
-<script>
-async function load() {
-  const data = await fetch('/api/dashboard').then(r=>r.json());
-  document.querySelector('#metrics').innerHTML = [
-    ['Requests',data.requests],['P50 ms',data.p50_latency_ms],['P95 ms',data.p95_latency_ms],
-    ['Spend ₹',data.spend_inr],['Error rate',data.error_rate],['Cache hit',data.cache_hit_rate]
-  ].map(([k,v])=>`<div class="card"><div>${k}</div><div class="metric">${typeof v==='number'?v.toFixed? v.toFixed(3):v:v}</div></div>`).join('');
-  document.querySelector('#teams').innerHTML=(data.by_team||[]).map(t=>`<tr><td>${t.team_id||'-'}</td><td>${t.requests}</td><td>${t.spend.toFixed(4)}</td><td>${t.avg_latency.toFixed(1)} ms</td></tr>`).join('');
-}
-load(); setInterval(load,5000);
-</script>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // Keep route paths centralized here so deployments can adjust API prefixes easily.
+      const API = Object.freeze({
+        dashboard: "/api/dashboard",
+        traces: "/api/traces",
+        shadowReport: "/api/shadow/report",
+        teams: "/api/teams",
+        teamPolicy: (id) => `/api/teams/${encodeURIComponent(id)}/policy`,
+        teamKeys: (id) => `/api/teams/${encodeURIComponent(id)}/keys`,
+        rotateTeamKeys: (id) => `/api/teams/${encodeURIComponent(id)}/keys/rotate`,
+        teamKey: (id, keyId) => `/api/teams/${encodeURIComponent(id)}/keys/${encodeURIComponent(keyId)}`,
+        prompts: "/api/prompts",
+        promotePrompt: (name, version) => `/api/prompts/${encodeURIComponent(name)}/${encodeURIComponent(version)}/promote`,
+        evalRuns: "/api/evals/runs",
+        evalRun: (id) => `/api/evals/runs/${encodeURIComponent(id)}`
+      });
+      const SESSION_KEY = "tomato.adminKey";
+      const POLICY_OPTIONS = ["cheapest", "fastest", "best_quality"];
+      const byId = (id) => document.getElementById(id);
+
+      function node(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined && text !== null) element.textContent = String(text);
+        return element;
+      }
+
+      function setStatus(target, message, kind) {
+        target.textContent = message || "";
+        if (kind) target.dataset.kind = kind;
+        else delete target.dataset.kind;
+      }
+
+      function setState(id, message, kind) {
+        const target = byId(id);
+        target.textContent = message;
+        target.className = `state${kind ? ` ${kind}` : ""}`;
+      }
+
+      function currentKey() {
+        return byId("admin-key").value.trim();
+      }
+
+      function showConnection(message, kind) {
+        setStatus(byId("connection-status"), message, kind);
+      }
+
+      function escapeError(error) {
+        return error instanceof Error ? error.message : "Request failed.";
+      }
+
+      async function api(path, options) {
+        const key = currentKey();
+        if (!key) throw new Error("Enter and connect an admin API key first.");
+        const settings = options || {};
+        const headers = new Headers(settings.headers || {});
+        headers.set("X-Tomato-Admin-Key", key);
+        headers.set("X-Requested-With", "XMLHttpRequest");
+        if (settings.body !== undefined && !headers.has("Content-Type")) {
+          headers.set("Content-Type", "application/json");
+        }
+        const response = await fetch(path, {
+          ...settings,
+          headers,
+          credentials: "same-origin",
+          mode: "same-origin",
+          referrerPolicy: "same-origin",
+          cache: "no-store"
+        });
+        const raw = await response.text();
+        let data = null;
+        if (raw) {
+          try { data = JSON.parse(raw); }
+          catch { data = { detail: raw }; }
+        }
+        if (!response.ok) {
+          const detail = data && (data.detail || data.message || data.error);
+          const message = typeof detail === "string" ? detail : `Request failed (${response.status}).`;
+          throw new Error(message);
+        }
+        return data;
+      }
+
+      function numeric(value, digits) {
+        if (value === null || value === undefined || value === "") return "—";
+        const parsed = Number(value);
+        if (!Number.isFinite(parsed)) return String(value);
+        return parsed.toLocaleString(undefined, {
+          maximumFractionDigits: digits === undefined ? 2 : digits
+        });
+      }
+
+      function percent(value) {
+        const parsed = Number(value);
+        if (!Number.isFinite(parsed)) return "—";
+        return `${(parsed * 100).toFixed(1)}%`;
+      }
+
+      function addMetric(parent, label, value) {
+        const card = node("div", "metric");
+        card.append(node("div", "metric-label", label), node("div", "metric-value", value));
+        parent.append(card);
+      }
+
+      function clearOneTimeKey() {
+        const box = byId("one-time-key");
+        if (box) box.remove();
+      }
+
+      function showOneTimeKey(data, label) {
+        clearOneTimeKey();
+        if (!data || typeof data.api_key !== "string" || !data.api_key) return false;
+        const box = node("div", "one-time-key visible");
+        box.id = "one-time-key";
+        box.setAttribute("role", "alert");
+        const warning = node("strong", "", `${label}: copy this key now`);
+        const code = node("code", "", data.api_key);
+        const note = node("p", "", "This key is shown only in this response and is not saved in browser storage. Treat it as a secret.");
+        box.append(warning, code, note);
+        byId("access-form").after(box);
+        return true;
+      }
+
+      function renderDashboard(data) {
+        const metrics = byId("metrics");
+        metrics.replaceChildren();
+        [
+          ["Requests", numeric(data.requests, 0)],
+          ["P50 latency", `${numeric(data.p50_latency_ms, 1)} ms`],
+          ["P95 latency", `${numeric(data.p95_latency_ms, 1)} ms`],
+          ["P95 gateway overhead", `${numeric(data.p95_gateway_overhead_ms, 1)} ms`],
+          ["Spend", `₹${numeric(data.spend_inr, 4)}`],
+          ["Error rate", percent(data.error_rate)],
+          ["Cache hit rate", percent(data.cache_hit_rate)]
+        ].forEach(([label, value]) => addMetric(metrics, label, value));
+
+        const rows = Array.isArray(data.by_team) ? data.by_team : [];
+        const body = byId("team-usage");
+        body.replaceChildren();
+        rows.forEach((team) => {
+          const row = document.createElement("tr");
+          [team.team_id, numeric(team.requests, 0), numeric(team.spend, 4), numeric(team.avg_latency, 1)].forEach((value) => {
+            row.append(node("td", "", value === null || value === undefined || value === "" ? "—" : value));
+          });
+          body.append(row);
+        });
+        byId("team-usage-wrap").hidden = rows.length === 0;
+        setState("team-usage-state", rows.length ? "" : "No team usage has been recorded yet.", rows.length ? "" : "empty");
+      }
+
+      function renderTraces(data) {
+        const rows = Array.isArray(data.traces) ? data.traces : (Array.isArray(data) ? data : []);
+        const body = byId("traces");
+        body.replaceChildren();
+        rows.forEach((trace) => {
+          const row = document.createElement("tr");
+          const time = trace.created_at || trace.timestamp || trace.time || "—";
+          const cells = [
+            trace.team_id,
+            trace.model,
+            trace.provider,
+            trace.status,
+            trace.latency_ms === undefined ? "—" : `${numeric(trace.latency_ms, 1)} ms`,
+            trace.gateway_overhead_ms === null || trace.gateway_overhead_ms === undefined ? "—" : `${numeric(trace.gateway_overhead_ms, 1)} ms`,
+            trace.cost_inr === undefined ? "—" : numeric(trace.cost_inr, 5),
+            time
+          ];
+          cells.forEach((value) => row.append(node("td", "", value === null || value === undefined || value === "" ? "—" : value)));
+          body.append(row);
+        });
+        byId("traces-wrap").hidden = rows.length === 0;
+        setState("traces-state", rows.length ? "" : "No traces have been recorded yet.", rows.length ? "" : "empty");
+      }
+
+      function renderShadowReport(data) {
+        const rows = Array.isArray(data.groups) ? data.groups : [];
+        const body = byId("shadow-report");
+        body.replaceChildren();
+        rows.forEach((comparison) => {
+          const row = document.createElement("tr");
+          [
+            comparison.primary_provider,
+            comparison.candidate_provider,
+            comparison.status,
+            numeric(comparison.comparisons, 0),
+            comparison.avg_similarity === null ? "—" : `${numeric(comparison.avg_similarity * 100, 1)}%`,
+            comparison.avg_latency_ms === null ? "—" : `${numeric(comparison.avg_latency_ms, 1)} ms`,
+            numeric(comparison.total_cost_inr, 5)
+          ].forEach((value) => row.append(node("td", "", value ?? "—")));
+          body.append(row);
+        });
+        byId("shadow-wrap").hidden = rows.length === 0;
+        if (rows.length) {
+          setState("shadow-state", `${data.total_comparisons} total comparison${data.total_comparisons === 1 ? "" : "s"}; candidate: ${data.provider || "disabled"}.`, "");
+        } else {
+          setState("shadow-state", data.provider
+            ? "No shadow comparisons have completed yet."
+            : "Shadow traffic is disabled. Configure TOMATO_SHADOW_PROVIDER to enable it.", "empty");
+        }
+      }
+
+      async function loadDashboard() {
+        byId("metrics").replaceChildren();
+        setState("team-usage-state", "Loading dashboard…", "");
+        setState("traces-state", "Loading recent traces…", "");
+        setState("shadow-state", "Loading shadow report…", "");
+        byId("team-usage-wrap").hidden = true;
+        byId("traces-wrap").hidden = true;
+        byId("shadow-wrap").hidden = true;
+        setStatus(byId("dashboard-status"), "Refreshing dashboard and traces…", "loading");
+        const results = await Promise.allSettled([
+          api(API.dashboard).then(renderDashboard),
+          api(`${API.traces}?limit=25`).then(renderTraces),
+          api(API.shadowReport).then(renderShadowReport)
+        ]);
+        const failures = results.filter((result) => result.status === "rejected");
+        results.forEach((result, index) => {
+          if (result.status === "rejected") {
+            const stateId = ["team-usage-state", "traces-state", "shadow-state"][index];
+            setState(stateId, escapeError(result.reason), "error");
+          }
+        });
+        setStatus(byId("dashboard-status"), failures.length ? `${failures.length} dashboard request${failures.length === 1 ? "" : "s"} failed.` : "Dashboard and traces refreshed.", failures.length ? "error" : "success");
+      }
+
+      function parseList(value) {
+        if (Array.isArray(value)) return value;
+        if (typeof value !== "string" || !value.trim()) return [];
+        try {
+          const parsed = JSON.parse(value);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return value.split(",").map((part) => part.trim()).filter(Boolean);
+        }
+      }
+
+      function getTeamKeyId(team) {
+        if (team.key_id !== undefined && team.key_id !== null) return team.key_id;
+        if (Array.isArray(team.api_keys)) {
+          const active = team.api_keys.find((item) => item && item.active);
+          if (active) return active.key_id || "";
+        }
+        if (Array.isArray(team.keys) && team.keys.length) {
+          const item = team.keys[0];
+          if (item && typeof item === "object") return item.key_id ?? item.id ?? "";
+          return item;
+        }
+        return "";
+      }
+
+      function teamDetail(parent, label, value) {
+        const detail = node("div", "detail");
+        detail.append(node("span", "", label), node("strong", "", value));
+        parent.append(detail);
+      }
+
+      function renderTeams(data) {
+        const teams = Array.isArray(data.teams) ? data.teams : (Array.isArray(data) ? data : []);
+        const list = byId("team-list");
+        list.replaceChildren();
+        if (!teams.length) {
+          setState("teams-state", "No teams found. Create a team to get started.", "empty");
+          return;
+        }
+        setState("teams-state", `${teams.length} team${teams.length === 1 ? "" : "s"} loaded.`, "");
+        teams.forEach((team) => {
+          const card = node("article", "team-card");
+          const top = node("div", "team-top");
+          const identity = document.createElement("div");
+          identity.append(node("h3", "team-name", team.name || team.id || "Unnamed team"));
+          identity.append(node("p", "team-id", team.id || team.team_id || "ID unavailable"));
+          top.append(identity, node("span", "badge", team.policy || "policy unset"));
+          card.append(top);
+
+          const details = node("div", "detail-grid");
+          teamDetail(details, "RPM", numeric(team.rpm, 0));
+          teamDetail(details, "Spend budget", `₹${numeric(team.budget_inr, 2)}`);
+          teamDetail(details, "Token budget", numeric(team.token_budget, 0));
+          teamDetail(details, "Blocked topics", parseList(team.blocked_topics).join(", ") || "None");
+          card.append(details);
+
+          const teamId = team.id || team.team_id;
+          const policyForm = node("form", "inline-form policy-form");
+          const policyField = node("div", "field");
+          const selectId = `policy-${String(teamId || "team").replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+          const policyLabel = node("label", "", "Routing policy");
+          policyLabel.htmlFor = selectId;
+          const select = document.createElement("select");
+          select.id = selectId;
+          select.name = "policy";
+          POLICY_OPTIONS.forEach((policy) => {
+            const option = node("option", "", policy);
+            option.value = policy;
+            option.selected = policy === team.policy;
+            select.append(option);
+          });
+          policyField.append(policyLabel, select);
+          const policyButton = node("button", "button small", "Save policy");
+          policyButton.type = "submit";
+          policyForm.append(policyField, policyButton);
+          policyForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (!teamId) return showConnection("Cannot update policy: team ID is missing.", "error");
+            policyButton.disabled = true;
+            showConnection(`Saving policy for ${team.name || teamId}…`, "loading");
+            try {
+              await api(API.teamPolicy(teamId), { method: "POST", body: JSON.stringify({ policy: select.value }) });
+              showConnection(`Policy updated for ${team.name || teamId}.`, "success");
+              await loadTeams();
+            } catch (error) {
+              showConnection(`Policy update failed: ${escapeError(error)}`, "error");
+              policyButton.disabled = false;
+            }
+          });
+          card.append(policyForm);
+
+          const keyForm = node("form", "inline-form");
+          const keyField = node("div", "field");
+          const keyLabel = node("label", "", "Key ID to revoke");
+          const keyIdInput = document.createElement("input");
+          keyIdInput.type = "text";
+          keyIdInput.autocomplete = "off";
+          keyIdInput.spellcheck = false;
+          keyIdInput.placeholder = "Enter key ID";
+          keyIdInput.setAttribute("aria-label", `Key ID to revoke for ${team.name || teamId || "team"}`);
+          const knownKeyId = getTeamKeyId(team);
+          if (knownKeyId !== undefined && knownKeyId !== null && knownKeyId !== "") keyIdInput.value = String(knownKeyId);
+          keyLabel.htmlFor = `revoke-${selectId}`;
+          keyIdInput.id = `revoke-${selectId}`;
+          keyField.append(keyLabel, keyIdInput);
+          const revokeButton = node("button", "button small danger", "Revoke key");
+          revokeButton.type = "submit";
+          keyForm.append(keyField, revokeButton);
+          keyForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const keyId = keyIdInput.value.trim();
+            if (!teamId || !keyId) {
+              showConnection("Enter the key ID to revoke. The API does not expose key IDs in every team response.", "error");
+              keyIdInput.focus();
+              return;
+            }
+            if (!window.confirm(`Revoke key ${keyId} for ${team.name || teamId}? Requests using this key will stop working.`)) return;
+            revokeButton.disabled = true;
+            showConnection(`Revoking key for ${team.name || teamId}…`, "loading");
+            try {
+              await api(API.teamKey(teamId, keyId), { method: "DELETE" });
+              showConnection(`Key ${keyId} revoked.`, "success");
+              keyIdInput.value = "";
+              await loadTeams();
+            } catch (error) {
+              showConnection(`Key revocation failed: ${escapeError(error)}`, "error");
+              revokeButton.disabled = false;
+            }
+          });
+          card.append(keyForm);
+
+          const rotate = node("button", "button small", "Rotate API key");
+          rotate.type = "button";
+          rotate.setAttribute("aria-label", `Rotate API key for ${team.name || teamId || "team"}`);
+          rotate.addEventListener("click", async () => {
+            if (!teamId) return showConnection("Cannot rotate key: team ID is missing.", "error");
+            if (!window.confirm(`Rotate the API key for ${team.name || teamId}? The existing key may stop working.`)) return;
+            rotate.disabled = true;
+            showConnection(`Rotating key for ${team.name || teamId}…`, "loading");
+            try {
+              const result = await api(API.rotateTeamKeys(teamId), { method: "POST" });
+              const displayed = showOneTimeKey(result, `Rotated key for ${team.name || teamId}`);
+              showConnection(displayed ? "Key rotated. Copy the one-time key displayed above." : "Key rotation completed; the API did not return an api_key.", displayed ? "success" : "");
+              await loadTeams();
+            } catch (error) {
+              showConnection(`Key rotation failed: ${escapeError(error)}`, "error");
+            } finally {
+              rotate.disabled = false;
+            }
+          });
+          const addKey = node("button", "button small", "Add API key");
+          addKey.type = "button";
+          addKey.setAttribute("aria-label", `Add API key for ${team.name || teamId || "team"}`);
+          addKey.addEventListener("click", async () => {
+            if (!teamId) return showConnection("Cannot add key: team ID is missing.", "error");
+            addKey.disabled = true;
+            try {
+              const result = await api(API.teamKeys(teamId), { method: "POST" });
+              const displayed = showOneTimeKey(result, `Added key for ${team.name || teamId}`);
+              showConnection(displayed ? "Key created. Copy the one-time key displayed above." : "Key creation completed without returning a key.", displayed ? "success" : "error");
+              await loadTeams();
+            } catch (error) {
+              showConnection(`Key creation failed: ${escapeError(error)}`, "error");
+            } finally {
+              addKey.disabled = false;
+            }
+          });
+          const rotateRow = node("div", "actions");
+          rotateRow.append(addKey, rotate);
+          card.append(rotateRow);
+          list.append(card);
+        });
+      }
+
+      async function loadTeams() {
+        setState("teams-state", "Loading teams…", "");
+        byId("team-list").replaceChildren();
+        try {
+          const data = await api(API.teams);
+          renderTeams(data || {});
+        } catch (error) {
+          setState("teams-state", escapeError(error), "error");
+        }
+      }
+
+      function renderPrompts(data) {
+        const prompts = Array.isArray(data.prompts) ? data.prompts : (Array.isArray(data) ? data : []);
+        const list = byId("prompt-list");
+        list.replaceChildren();
+        if (!prompts.length) {
+          setState("prompts-state", "No prompt versions found.", "empty");
+          return;
+        }
+        setState("prompts-state", `${prompts.length} prompt version${prompts.length === 1 ? "" : "s"} loaded.`, "");
+        prompts.forEach((prompt) => {
+          const card = node("article", "prompt-card");
+          const top = node("div", "prompt-top");
+          const identity = document.createElement("div");
+          identity.append(node("h3", "prompt-name", prompt.name || "Unnamed prompt"));
+          identity.append(node("p", "meta", `Version ${prompt.version === undefined ? "—" : prompt.version}`));
+          top.append(identity, node("span", "badge", prompt.promoted ? "Promoted" : "Draft"));
+          card.append(top);
+          const templateText = typeof prompt.template === "string" ? prompt.template : JSON.stringify(prompt.template ?? "");
+          card.append(node("pre", "prompt-template", templateText));
+          const footer = node("div", "team-top");
+          const meta = node("p", "meta", prompt.created_at ? `Created ${prompt.created_at}` : "");
+          footer.append(meta);
+          const promote = node("button", "button small", prompt.promoted ? "Currently promoted" : "Promote version");
+          promote.type = "button";
+          promote.disabled = Boolean(prompt.promoted);
+          promote.setAttribute("aria-label", `Promote prompt ${prompt.name || "unnamed"}, version ${prompt.version}`);
+          promote.addEventListener("click", async () => {
+            promote.disabled = true;
+            showConnection(`Promoting ${prompt.name} version ${prompt.version}…`, "loading");
+            try {
+              await api(API.promotePrompt(prompt.name, prompt.version), { method: "POST" });
+              showConnection(`${prompt.name} version ${prompt.version} promoted.`, "success");
+              await loadPrompts();
+            } catch (error) {
+              showConnection(`Prompt promotion failed: ${escapeError(error)}`, "error");
+              promote.disabled = false;
+            }
+          });
+          footer.append(promote);
+          card.append(footer);
+          list.append(card);
+        });
+      }
+
+      async function loadPrompts() {
+        setState("prompts-state", "Loading prompts…", "");
+        byId("prompt-list").replaceChildren();
+        try {
+          const data = await api(API.prompts);
+          renderPrompts(data || {});
+        } catch (error) {
+          setState("prompts-state", escapeError(error), "error");
+        }
+      }
+
+      async function refreshAll() {
+        if (!currentKey()) {
+          showConnection("Enter an admin API key to connect.", "error");
+          byId("admin-key").focus();
+          return;
+        }
+        clearOneTimeKey();
+        showConnection("Connected for this tab. Refreshing control-plane data…", "loading");
+        byId("refresh-all").disabled = true;
+        await Promise.all([loadDashboard(), loadTeams(), loadPrompts()]);
+        showConnection("Refresh complete. Individual panels report any request errors.", "success");
+        byId("refresh-all").disabled = false;
+      }
+
+      byId("access-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const key = currentKey();
+        if (!key) {
+          showConnection("Enter an admin API key.", "error");
+          return;
+        }
+        try {
+          sessionStorage.setItem(SESSION_KEY, key);
+          showConnection("Key saved for this tab. Connecting…", "loading");
+          await refreshAll();
+        } catch (error) {
+          showConnection(`Could not save the key in session storage: ${escapeError(error)}`, "error");
+        }
+      });
+
+      byId("clear-key").addEventListener("click", () => {
+        try { sessionStorage.removeItem(SESSION_KEY); } catch { /* storage may be unavailable */ }
+        byId("admin-key").value = "";
+        clearOneTimeKey();
+        byId("metrics").replaceChildren();
+        byId("team-list").replaceChildren();
+        byId("prompt-list").replaceChildren();
+        byId("team-usage").replaceChildren();
+        byId("traces").replaceChildren();
+        byId("shadow-report").replaceChildren();
+        byId("team-usage-wrap").hidden = true;
+        byId("traces-wrap").hidden = true;
+        byId("shadow-wrap").hidden = true;
+        ["team-usage-state", "traces-state", "teams-state", "prompts-state"].forEach((id) => setState(id, "Waiting for connection.", ""));
+        showConnection("Admin key cleared from this tab.", "success");
+        byId("admin-key").focus();
+      });
+
+      byId("refresh-all").addEventListener("click", refreshAll);
+      byId("refresh-teams").addEventListener("click", loadTeams);
+      byId("refresh-prompts").addEventListener("click", loadPrompts);
+
+      byId("team-create-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const submit = form.querySelector('button[type="submit"]');
+        const status = byId("team-create-status");
+        const blockedTopics = byId("team-blocked").value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
+        const body = {
+          name: byId("team-name").value.trim(),
+          rpm: Number(byId("team-rpm").value),
+          budget_inr: Number(byId("team-budget").value),
+          token_budget: Number(byId("team-token-budget").value),
+          blocked_topics: blockedTopics
+        };
+        submit.disabled = true;
+        setStatus(status, "Creating team…", "loading");
+        try {
+          const result = await api(API.teams, { method: "POST", body: JSON.stringify(body) });
+          const shown = showOneTimeKey(result, `Created ${body.name}`);
+          setStatus(status, shown ? `Team created (${result.team_id || "ID returned"}). Copy its one-time key above.` : "Team created. No API key was returned.", "success");
+          form.reset();
+          byId("team-rpm").value = "60";
+          byId("team-budget").value = "1000";
+          byId("team-token-budget").value = "100000";
+          await loadTeams();
+        } catch (error) {
+          setStatus(status, `Team creation failed: ${escapeError(error)}`, "error");
+        } finally {
+          submit.disabled = false;
+        }
+      });
+
+      byId("refund-demo-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const submit = event.currentTarget.querySelector('button[type="submit"]');
+        const status = byId("refund-demo-status");
+        const resultBox = byId("refund-demo-result");
+        submit.disabled = true;
+        resultBox.textContent = "";
+        setStatus(status, "Running the refund assistant through the gateway…", "loading");
+        try {
+          const response = await fetch("/api/agent/refund", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${byId("refund-api-key").value.trim()}`,
+              "Content-Type": "application/json",
+              "X-Requested-With": "XMLHttpRequest"
+            },
+            credentials: "same-origin",
+            mode: "same-origin",
+            referrerPolicy: "same-origin",
+            cache: "no-store",
+            body: JSON.stringify({ order_id: byId("refund-order-id").value.trim() })
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            const detail = data && (data.detail || data.message);
+            throw new Error(typeof detail === "string" ? detail : `Request failed (${response.status}).`);
+          }
+          resultBox.textContent = JSON.stringify(data, null, 2);
+          setStatus(status, data.refund_issued === false
+            ? "Recommendation ready. No refund was issued."
+            : "Agent completed.", "success");
+        } catch (error) {
+          setStatus(status, `Refund assistant failed: ${escapeError(error)}`, "error");
+        } finally {
+          submit.disabled = false;
+        }
+      });
+
+      byId("prompt-create-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const submit = form.querySelector('button[type="submit"]');
+        const status = byId("prompt-create-status");
+        let variables;
+        try {
+          variables = JSON.parse(byId("prompt-variables").value || "{}");
+          if (!variables || Array.isArray(variables) || typeof variables !== "object") throw new Error("Variables must be a JSON object.");
+        } catch (error) {
+          setStatus(status, `Invalid variables JSON: ${escapeError(error)}`, "error");
+          byId("prompt-variables").focus();
+          return;
+        }
+        const body = {
+          name: byId("prompt-name").value.trim(),
+          template: byId("prompt-template").value,
+          variables
+        };
+        submit.disabled = true;
+        setStatus(status, "Creating prompt version…", "loading");
+        try {
+          const result = await api(API.prompts, { method: "POST", body: JSON.stringify(body) });
+          setStatus(status, `Created ${result.name || body.name} version ${result.version}.`, "success");
+          byId("prompt-template").value = "";
+          byId("prompt-variables").value = "{}";
+          await loadPrompts();
+        } catch (error) {
+          setStatus(status, `Prompt creation failed: ${escapeError(error)}`, "error");
+        } finally {
+          submit.disabled = false;
+        }
+      });
+
+      function parseJsonField(id, label) {
+        try {
+          return JSON.parse(byId(id).value);
+        } catch (error) {
+          throw new Error(`${label} must be valid JSON.`);
+        }
+      }
+
+      byId("eval-create-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const submit = form.querySelector('button[type="submit"]');
+        const status = byId("eval-create-status");
+        let dataset;
+        let promptVersions;
+        let models;
+        try {
+          dataset = parseJsonField("eval-dataset", "Dataset");
+          promptVersions = parseJsonField("eval-versions", "Prompt versions");
+          models = parseJsonField("eval-models", "Models");
+          if (!Array.isArray(dataset) || !Array.isArray(promptVersions) || !Array.isArray(models)) {
+            throw new Error("Dataset, prompt versions, and models must each be JSON arrays.");
+          }
+          if (!dataset.length || !promptVersions.length || !models.length) throw new Error("Each array must contain at least one item.");
+        } catch (error) {
+          setStatus(status, escapeError(error), "error");
+          return;
+        }
+        const body = {
+          name: byId("eval-name").value.trim(),
+          dataset,
+          prompt_versions: promptVersions,
+          models
+        };
+        submit.disabled = true;
+        setStatus(status, "Starting evaluation…", "loading");
+        try {
+          const result = await api(API.evalRuns, { method: "POST", body: JSON.stringify(body) });
+          if (result && result.run_id !== undefined) {
+            byId("eval-run-id").value = String(result.run_id);
+            setStatus(status, `Evaluation started with run ID ${result.run_id}.`, "success");
+            await loadEvalStatus(result.run_id);
+          } else {
+            setStatus(status, "Evaluation started, but the response did not include a run ID.", "success");
+          }
+        } catch (error) {
+          setStatus(status, `Could not start evaluation: ${escapeError(error)}`, "error");
+        } finally {
+          submit.disabled = false;
+        }
+      });
+
+      let evalPollTimer = null;
+      async function loadEvalStatus(runId) {
+        if (evalPollTimer) {
+          window.clearTimeout(evalPollTimer);
+          evalPollTimer = null;
+        }
+        const status = byId("eval-status");
+        const resultBox = byId("eval-result");
+        setStatus(status, `Loading run ${runId}…`, "loading");
+        resultBox.textContent = "";
+        try {
+          const data = await api(API.evalRun(runId));
+          const runStatus = data.status || "Status unavailable";
+          setStatus(status, `Run ${data.id === undefined ? runId : data.id}: ${runStatus}`, runStatus === "failed" ? "error" : "success");
+          let result = data.result;
+          if (typeof result === "string") {
+            try { result = JSON.parse(result); } catch { /* show original result safely */ }
+          }
+          if (result !== undefined && result !== null) {
+            resultBox.textContent = typeof result === "string" ? result : JSON.stringify(result, null, 2);
+          } else if (data.error) {
+            resultBox.textContent = String(data.error);
+          } else {
+            resultBox.textContent = "No result payload returned yet.";
+          }
+          if (String(runStatus).toLowerCase() === "running") {
+            evalPollTimer = window.setTimeout(() => loadEvalStatus(runId), 4000);
+          }
+        } catch (error) {
+          setStatus(status, `Could not load evaluation status: ${escapeError(error)}`, "error");
+        }
+      }
+
+      byId("eval-status-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const runId = byId("eval-run-id").value.trim();
+        if (runId) loadEvalStatus(runId);
+      });
+
+      try {
+        const savedKey = sessionStorage.getItem(SESSION_KEY);
+        if (savedKey) {
+          byId("admin-key").value = savedKey;
+          showConnection("Session key restored for this tab. Connecting…", "loading");
+          refreshAll();
+        }
+      } catch {
+        showConnection("Session storage is unavailable. The key will remain only in this page until it is closed.", "");
+      }
+    })();
+  </script>
 </body>
 </html>
