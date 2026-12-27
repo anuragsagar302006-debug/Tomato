@@ -94,6 +94,7 @@
     .one-time-key strong { display: block; margin-bottom: 7px; color: #ffdb9b; font-size: 12px; }
     .one-time-key code { display: block; overflow-wrap: anywhere; color: #fff0cf; font-size: 12px; user-select: all; }
     .one-time-key p { margin: 7px 0 0; color: #c7b998; font-size: 11px; line-height: 1.5; }
+    .one-time-key .actions { margin-top: 10px; }
     .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 11px; }
     .metric {
       min-height: 105px; padding: 15px; border: 1px solid var(--line); border-radius: 12px;
@@ -120,6 +121,9 @@
     .form-card h3 { margin: 0 0 14px; font-size: 13px; }
     .form-actions { padding-top: 2px; }
     .team-list, .prompt-list { display: grid; gap: 10px; }
+    .api-key-list { display: grid; gap: 8px; margin: 13px 0; }
+    .api-key-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #161d18; }
+    .api-key-meta { min-width: 0; overflow-wrap: anywhere; color: var(--muted); font: 10px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
     .team-card, .prompt-card {
       min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-raised);
     }
@@ -190,6 +194,13 @@
         <p class="intro-copy">Monitor gateway health, manage team guardrails and keys, and ship prompt versions with a clear audit trail.</p>
       </div>
     </div>
+    <nav class="actions" aria-label="Jump to a workspace section">
+      <a class="button small" href="#dashboard-heading">Dashboard</a>
+      <a class="button small" href="#teams-heading">Teams &amp; keys</a>
+      <a class="button small" href="#refund-demo-heading">Refund demo</a>
+      <a class="button small" href="#prompts-heading">Prompts</a>
+      <a class="button small" href="#evals-heading">Evaluations</a>
+    </nav>
 
     <section class="section" aria-labelledby="access-heading">
       <div class="section-head">
@@ -375,8 +386,8 @@
           </div>
           <div class="field">
             <label for="eval-dataset">Dataset (JSON array)</label>
-            <textarea class="code-input" id="eval-dataset" name="dataset" required>[{"input":"What is the refund status?","expected":"refund"}]</textarea>
-            <span class="hint">Each item should include an input; expected output is optional.</span>
+            <textarea class="code-input" id="eval-dataset" name="dataset" required>[{"variables":{"customer_name":"Alex","order_id":"TMO-1001"},"input":"refund request","expected":"refund"}]</textarea>
+            <span class="hint">The sample supplies variables required by the seeded prompts. Each case needs a non-empty expected answer.</span>
           </div>
           <div class="field">
             <label for="eval-versions">Prompt versions (JSON array of integers)</label>
@@ -384,8 +395,8 @@
           </div>
           <div class="field">
             <label for="eval-models">Models (JSON array)</label>
-            <input class="code-input" id="eval-models" name="models" value='["mock"]' required>
-            <span class="hint">The current runner accepts provider names such as mock, openai, or anthropic.</span>
+            <input class="code-input" id="eval-models" name="models" value='["mock","openai"]' required>
+            <span class="hint">Choose 2–5 providers. Unconfigured providers use the deterministic mock adapter; add provider credentials for real comparisons.</span>
           </div>
           <div class="form-actions"><button class="button primary" type="submit">Start run</button></div>
           <p id="eval-create-status" class="status-line" role="status" aria-live="polite"></p>
@@ -528,7 +539,22 @@
         const warning = node("strong", "", `${label}: copy this key now`);
         const code = node("code", "", data.api_key);
         const note = node("p", "", "This key is shown only in this response and is not saved in browser storage. Treat it as a secret.");
-        box.append(warning, code, note);
+        const actions = node("div", "actions");
+        const copy = node("button", "button small", "Copy API key");
+        copy.type = "button";
+        const copyStatus = node("span", "hint", "");
+        copyStatus.setAttribute("role", "status");
+        copy.addEventListener("click", async () => {
+          try {
+            if (!navigator.clipboard) throw new Error("Clipboard access is unavailable.");
+            await navigator.clipboard.writeText(data.api_key);
+            setStatus(copyStatus, "Copied. Store this key securely.", "success");
+          } catch (error) {
+            setStatus(copyStatus, "Copy failed. Select the key above and copy it manually.", "error");
+          }
+        });
+        actions.append(copy, copyStatus);
+        box.append(warning, code, note, actions);
         byId("access-form").after(box);
         return true;
       }
@@ -633,6 +659,7 @@
           }
         });
         setStatus(byId("dashboard-status"), failures.length ? `${failures.length} dashboard request${failures.length === 1 ? "" : "s"} failed.` : "Dashboard and traces refreshed.", failures.length ? "error" : "success");
+        return failures.length === 0;
       }
 
       function parseList(value) {
@@ -644,20 +671,6 @@
         } catch {
           return value.split(",").map((part) => part.trim()).filter(Boolean);
         }
-      }
-
-      function getTeamKeyId(team) {
-        if (team.key_id !== undefined && team.key_id !== null) return team.key_id;
-        if (Array.isArray(team.api_keys)) {
-          const active = team.api_keys.find((item) => item && item.active);
-          if (active) return active.key_id || "";
-        }
-        if (Array.isArray(team.keys) && team.keys.length) {
-          const item = team.keys[0];
-          if (item && typeof item === "object") return item.key_id ?? item.id ?? "";
-          return item;
-        }
-        return "";
       }
 
       function teamDetail(parent, label, value) {
@@ -726,45 +739,41 @@
           });
           card.append(policyForm);
 
-          const keyForm = node("form", "inline-form");
-          const keyField = node("div", "field");
-          const keyLabel = node("label", "", "Key ID to revoke");
-          const keyIdInput = document.createElement("input");
-          keyIdInput.type = "text";
-          keyIdInput.autocomplete = "off";
-          keyIdInput.spellcheck = false;
-          keyIdInput.placeholder = "Enter key ID";
-          keyIdInput.setAttribute("aria-label", `Key ID to revoke for ${team.name || teamId || "team"}`);
-          const knownKeyId = getTeamKeyId(team);
-          if (knownKeyId !== undefined && knownKeyId !== null && knownKeyId !== "") keyIdInput.value = String(knownKeyId);
-          keyLabel.htmlFor = `revoke-${selectId}`;
-          keyIdInput.id = `revoke-${selectId}`;
-          keyField.append(keyLabel, keyIdInput);
-          const revokeButton = node("button", "button small danger", "Revoke key");
-          revokeButton.type = "submit";
-          keyForm.append(keyField, revokeButton);
-          keyForm.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            const keyId = keyIdInput.value.trim();
-            if (!teamId || !keyId) {
-              showConnection("Enter the key ID to revoke. The API does not expose key IDs in every team response.", "error");
-              keyIdInput.focus();
-              return;
+          const keyList = node("div", "api-key-list");
+          keyList.append(node("h4", "", "API keys"));
+          const apiKeys = Array.isArray(team.api_keys) ? team.api_keys : [];
+          if (!apiKeys.length) keyList.append(node("p", "hint", "No keys are listed for this team."));
+          apiKeys.forEach((key) => {
+            const row = node("div", "api-key-row");
+            const meta = node(
+              "div",
+              "api-key-meta",
+              `${key.key_prefix || "Team key"} · ID ${key.key_id}`,
+            );
+            const actions = node("div", "actions");
+            actions.append(node("span", "badge", key.active ? "Active" : "Revoked"));
+            if (key.active) {
+              const revoke = node("button", "button small danger", "Revoke");
+              revoke.type = "button";
+              revoke.setAttribute("aria-label", `Revoke key ${key.key_id} for ${team.name || teamId}`);
+              revoke.addEventListener("click", async () => {
+                if (!window.confirm(`Revoke this key for ${team.name || teamId}? Requests using it will stop working.`)) return;
+                revoke.disabled = true;
+                try {
+                  await api(API.teamKey(teamId, key.key_id), { method: "DELETE" });
+                  showConnection(`API key ${key.key_id} revoked.`, "success");
+                  await loadTeams();
+                } catch (error) {
+                  showConnection(`Key revocation failed: ${escapeError(error)}`, "error");
+                  revoke.disabled = false;
+                }
+              });
+              actions.append(revoke);
             }
-            if (!window.confirm(`Revoke key ${keyId} for ${team.name || teamId}? Requests using this key will stop working.`)) return;
-            revokeButton.disabled = true;
-            showConnection(`Revoking key for ${team.name || teamId}…`, "loading");
-            try {
-              await api(API.teamKey(teamId, keyId), { method: "DELETE" });
-              showConnection(`Key ${keyId} revoked.`, "success");
-              keyIdInput.value = "";
-              await loadTeams();
-            } catch (error) {
-              showConnection(`Key revocation failed: ${escapeError(error)}`, "error");
-              revokeButton.disabled = false;
-            }
+            row.append(meta, actions);
+            keyList.append(row);
           });
-          card.append(keyForm);
+          card.append(keyList);
 
           const rotate = node("button", "button small", "Rotate API key");
           rotate.type = "button";
@@ -815,8 +824,10 @@
         try {
           const data = await api(API.teams);
           renderTeams(data || {});
+          return true;
         } catch (error) {
           setState("teams-state", escapeError(error), "error");
+          return false;
         }
       }
 
@@ -870,8 +881,10 @@
         try {
           const data = await api(API.prompts);
           renderPrompts(data || {});
+          return true;
         } catch (error) {
           setState("prompts-state", escapeError(error), "error");
+          return false;
         }
       }
 
@@ -882,11 +895,19 @@
           return;
         }
         clearOneTimeKey();
-        showConnection("Connected for this tab. Refreshing control-plane data…", "loading");
+        showConnection("Checking the admin key and refreshing control-plane data…", "loading");
         byId("refresh-all").disabled = true;
-        await Promise.all([loadDashboard(), loadTeams(), loadPrompts()]);
-        showConnection("Refresh complete. Individual panels report any request errors.", "success");
-        byId("refresh-all").disabled = false;
+        try {
+          const results = await Promise.all([loadDashboard(), loadTeams(), loadPrompts()]);
+          const failures = results.filter((success) => !success).length;
+          if (failures) {
+            showConnection(`Refresh incomplete: ${failures} section${failures === 1 ? "" : "s"} failed. Check the panel messages and admin key.`, "error");
+          } else {
+            showConnection("All control-plane sections refreshed successfully.", "success");
+          }
+        } finally {
+          byId("refresh-all").disabled = false;
+        }
       }
 
       byId("access-form").addEventListener("submit", async (event) => {
